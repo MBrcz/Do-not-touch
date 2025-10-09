@@ -125,6 +125,7 @@ Private Function GetHeaders(ws As Worksheet, lastCol As Long) As Variant
     Next i
     GetHeaders = arr
 End Function
+
 Private Function GetUniqueColumnValues(ByRef data() As Variant, col As Long) As Variant
     Dim uniques() As Variant
     Dim i As Long, uCount As Long
@@ -181,50 +182,45 @@ Private Function IsElementInArray(ByVal value As Variant, ByRef arr As Variant) 
 End Function
 
 Private Sub AssignKeys(ByRef data() As Variant, uniqueMonths As Variant)
-    Dim i As Long, j As Long, k As Long
-    Dim month1 As Variant, month2 As Variant
-    Dim rowPairs As Collection
+
+    Dim i, j, k, v As Long
+    Dim month1, month2 As Variant
+    Dim currentMonth, oppositeMonth As Variant
+    Dim val As String
+    Dim colPairs As Collection
+    Dim idx As Variant
     
-    If UBound(uniqueMonths) <> 2 Then Err.Raise vbObjectError + 1, , "Expected exactly 2 unique months."
     month1 = uniqueMonths(1)
     month2 = uniqueMonths(2)
     
-    ' Loop through data
-    For i = LBound(data, 1) To UBound(data, 1)
-        If data(i, KEYCOL_NUM) <> "" Then GoTo NextRow
-        
-        Dim currentMonth As Variant
-        currentMonth = data(i, MONTHCOL_NUM)
-        Dim oppositeMonth As Variant
-        oppositeMonth = IIf(currentMonth = month1, month2, month1)
-        
-        ' Get rows with opposite month and empty key
-        Set rowPairs = New Collection
-        For j = LBound(data, 1) To UBound(data, 1)
-            If data(j, MONTHCOL_NUM) = oppositeMonth And data(j, KEYCOL_NUM) = "" Then rowPairs.Add j
-        Next j
-        
-        For k = 1 To COLUMNS_TO_TEST
-            Dim val As Variant
-            val = data(i, k)
-            If val = IsElementInArray(val, arrBlackList) Then GoTo NextCol
+    For j = 1 To COLUMNS_TO_TEST
+        For i = LBound(data, 1) To UBound(data, 1)
+            If data(i, KEYCOL_NUM) <> "" Then GoTo NextRow
             
-            Dim idx As Variant
-            For Each idx In rowPairs
-                Dim x As Long
-                For x = 1 To COLUMNS_TO_TEST
-                    If val = data(idx, x) Then
+            currentMonth = data(i, MONTHCOL_NUM)
+            oppositeMonth = IIf(currentMonth = month1, month2, month1)
+            
+            val = data(i, j)
+            If IsElementInArray(val, arrBlackList) Then GoTo NextRow
+                        
+            ' Collect rows from opposite month with empty key
+            Set colPairs = New Collection
+            For k = LBound(data, 1) To UBound(data, 1)
+                If data(k, MONTHCOL_NUM) = oppositeMonth And data(k, KEYCOL_NUM) = "" Then colPairs.Add k
+            Next k
+            
+            For v = 1 To COLUMNS_TO_TEST
+                For Each idx In colPairs
+                    If val = data(idx, v) Then
                         data(i, KEYCOL_NUM) = val
                         data(idx, KEYCOL_NUM) = val
                         GoTo NextRow
                     End If
-                Next x
-            Next idx
-NextCol:
-        Next k
-        
+                Next idx
+            Next v
 NextRow:
-    Next i
+        Next i
+    Next j
 End Sub
 
 Private Function CreateOrResetSheet(sheetName As String) As Worksheet
